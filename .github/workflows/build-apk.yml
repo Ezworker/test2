@@ -30,6 +30,23 @@ jobs:
           else
             cd extracted
           fi
+          if [ ! -f "debug.keystore" ]; then
+            GRADLE_FILE=$(find . -maxdepth 2 -name "build.gradle*" -path "*/app/*" | head -n 1)
+            DEBUG_BLOCK=$(grep -A 8 -i "debugConfig" "$GRADLE_FILE" 2>/dev/null || true)
+            STORE_PASS=$(printf '%s\n' "$DEBUG_BLOCK" | grep -m 1 "storePassword" | sed -nE 's/.*["'\'']([^"'\'']+)["'\''].*/\1/p' || true)
+            KEY_ALIAS=$(printf '%s\n' "$DEBUG_BLOCK" | grep -m 1 "keyAlias" | sed -nE 's/.*["'\'']([^"'\'']+)["'\''].*/\1/p' || true)
+            KEY_PASS=$(printf '%s\n' "$DEBUG_BLOCK" | grep -m 1 "keyPassword" | sed -nE 's/.*["'\'']([^"'\'']+)["'\''].*/\1/p' || true)
+            STORE_PASS=${STORE_PASS:-android}
+            KEY_ALIAS=${KEY_ALIAS:-androiddebugkey}
+            KEY_PASS=${KEY_PASS:-android}
+            keytool -genkeypair -noprompt \
+              -keystore debug.keystore \
+              -storepass "$STORE_PASS" \
+              -alias "$KEY_ALIAS" \
+              -keypass "$KEY_PASS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
           if [ -f "./gradlew" ]; then
             chmod +x ./gradlew
             ./gradlew assembleDebug
@@ -43,3 +60,4 @@ jobs:
           path: brassworks-debug.apk
           archive: false
           if-no-files-found: error
+
